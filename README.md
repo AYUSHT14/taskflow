@@ -12,7 +12,7 @@
 
 **A production-ready, full-stack team task management platform with role-based access control, drag-and-drop Kanban boards, and a premium dark glassmorphic UI.**
 
-[🚀 Live Demo](#) · [📖 API Docs](#api-endpoints) · [🐛 Report Bug](https://github.com/yourusername/taskflow/issues)
+[🚀 Live Demo](https://taskflow-eight-liard.vercel.app) · [📖 API Docs](#api-endpoints) · [🐛 Report Bug](https://github.com/AYUSHT14/taskflow/issues)
 
 </div>
 
@@ -239,7 +239,7 @@ Register the first account — it will automatically be **Admin**. Then register
 
 ## 📄 License
 
-MIT © 2024 [Your Name](https://github.com/yourusername)
+MIT © 2024 [Ayush Tandon](https://github.com/AYUSHT14)
 
 ---
 
