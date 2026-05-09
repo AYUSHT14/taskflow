@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>TaskFlow — My Tasks</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="bg-orb orb-1"></div><div class="bg-orb orb-2"></div>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo"><a class="logo" href="/dashboard.html"><div class="logo-icon">⚡</div><span class="logo-text">TaskFlow</span></a></div>
+    <nav>
+      <a class="nav-item" href="/dashboard.html"><span class="nav-icon">📊</span> Dashboard</a>
+      <a class="nav-item" href="/projects.html"><span class="nav-icon">📁</span> Projects</a>
+      <a class="nav-item active" href="/tasks.html"><span class="nav-icon">✅</span> My Tasks</a>
+      <div id="admin-nav"></div>
+    </nav>
+    <div class="sidebar-user">
+      <div class="user-info"><div class="user-avatar" id="sidebar-avatar">?</div><div><div class="user-name" id="sidebar-name">…</div><div class="user-role" id="sidebar-role">…</div></div></div>
+      <button class="btn-logout" onclick="logout()">Sign Out</button>
+    </div>
+  </aside>
+  <main class="main-content">
+    <div class="page-header">
+      <div><h1 class="page-title">My Tasks</h1><p class="page-subtitle">All tasks assigned to you</p></div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <select id="status-filter" onchange="loadTasks()" style="padding:9px 14px;background:var(--glass);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:13px">
+          <option value="">All Status</option>
+          <option value="todo">Todo</option>
+          <option value="in-progress">In Progress</option>
+          <option value="done">Done</option>
+        </select>
+      </div>
+    </div>
+    <div id="tasks-container"><div class="loader"><div class="spinner"></div></div></div>
+  </main>
+</div>
+
+<script src="js/config.js"></script>`n  <script src="js/auth.js"></script>
+<script>
+  requireAuth(); initSidebar();
+  if (isAdmin()) document.getElementById('admin-nav').innerHTML = `<a class="nav-item" href="/users.html"><span class="nav-icon">👥</span> Users</a>`;
+
+  async function loadTasks() {
+    const status = document.getElementById('status-filter').value;
+    const el = document.getElementById('tasks-container');
+    el.innerHTML = '<div class="loader"><div class="spinner"></div></div>';
+    try {
+      const qs = new URLSearchParams();
+      if (status) qs.set('status', status);
+      const tasks = await apiRequest('/api/tasks' + (qs.toString() ? '?' + qs : ''));
+      if (!tasks.length) {
+        el.innerHTML = '<div class="empty-state"><div class="empty-icon">✅</div><p>No tasks found</p></div>'; return;
+      }
+      el.innerHTML = `<div class="table-wrap"><table>
+        <thead><tr><th>Title</th><th>Project</th><th>Status</th><th>Priority</th><th>Due Date</th><th>Assigned To</th></tr></thead>
+        <tbody>${tasks.map(t => {
+          const ov = isOverdue(t.dueDate) && t.status !== 'done';
+          return `<tr>
+            <td><strong style="cursor:pointer" onclick="location.href='/project-detail.html?id=${t.project?._id}'">${t.title}</strong><br><small style="color:var(--text3)">${t.description || ''}</small></td>
+            <td><a href="/project-detail.html?id=${t.project?._id}" style="color:var(--purple-l);text-decoration:none">${t.project?.name || '—'}</a></td>
+            <td><span class="badge badge-${t.status === 'in-progress' ? 'progress' : t.status}">${t.status}</span></td>
+            <td><span class="badge badge-${t.priority}">${t.priority}</span></td>
+            <td class="${ov ? 'task-due overdue' : 'task-due'}">${ov ? '🔥 ' : ''}${formatDate(t.dueDate)}</td>
+            <td><div class="task-assignee">${t.assignedTo ? `<div class="task-avatar">${avatarInitials(t.assignedTo.name)}</div><span>${t.assignedTo.name}</span>` : '<span style="color:var(--text3)">—</span>'}</div></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>`;
+    } catch(ex) { el.innerHTML = `<p class="error-msg">${ex.message}</p>`; }
+  }
+  loadTasks();
+</script>
+</body>
+</html>

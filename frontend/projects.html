@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>TaskFlow — Projects</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="bg-orb orb-1"></div><div class="bg-orb orb-2"></div>
+
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo"><a class="logo" href="/dashboard.html"><div class="logo-icon">⚡</div><span class="logo-text">TaskFlow</span></a></div>
+    <nav>
+      <a class="nav-item" href="/dashboard.html" data-page="dashboard"><span class="nav-icon">📊</span> Dashboard</a>
+      <a class="nav-item active" href="/projects.html" data-page="projects"><span class="nav-icon">📁</span> Projects</a>
+      <a class="nav-item" href="/tasks.html" data-page="tasks"><span class="nav-icon">✅</span> My Tasks</a>
+      <div id="admin-nav"></div>
+    </nav>
+    <div class="sidebar-user">
+      <div class="user-info"><div class="user-avatar" id="sidebar-avatar">?</div><div><div class="user-name" id="sidebar-name">…</div><div class="user-role" id="sidebar-role">…</div></div></div>
+      <button class="btn-logout" onclick="logout()">Sign Out</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <div><h1 class="page-title">Projects</h1><p class="page-subtitle">All your active projects</p></div>
+      <div id="admin-actions"></div>
+    </div>
+    <div class="projects-grid" id="projects-grid"><div class="loader"><div class="spinner"></div></div></div>
+  </main>
+</div>
+
+<!-- NEW PROJECT MODAL -->
+<div class="modal-overlay" id="project-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="modal-title">New Project</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <form onsubmit="saveProject(event)">
+      <div class="form-group"><label>Project Name *</label><input type="text" id="p-name" placeholder="e.g. Website Redesign" required></div>
+      <div class="form-group"><label>Description</label><textarea id="p-desc" placeholder="What is this project about?"></textarea></div>
+      <div class="form-group"><label>Accent Color</label>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;" id="color-picker">
+          ${['#7c3aed','#06b6d4','#10b981','#f59e0b','#ef4444','#ec4899'].map(c =>
+            `<div class="color-swatch" data-color="${c}" onclick="selectColor('${c}')" style="width:28px;height:28px;border-radius:50%;background:${c};cursor:pointer;border:2px solid transparent;transition:all .2s"></div>`
+          ).join('')}
+        </div>
+      </div>
+      <div class="error-msg" id="proj-error"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="save-proj-btn"><span class="btn-text">Create Project</span><span class="btn-loader hidden">⟳</span></button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="js/config.js"></script>`n  <script src="js/auth.js"></script>
+<script>
+  requireAuth(); initSidebar();
+  if (isAdmin()) {
+    document.getElementById('admin-nav').innerHTML = `<a class="nav-item" href="/users.html" data-page="users"><span class="nav-icon">👥</span> Users</a>`;
+    document.getElementById('admin-actions').innerHTML = `<button class="btn btn-primary" onclick="openModal()">+ New Project</button>`;
+  }
+
+  const COLORS = ['#7c3aed','#06b6d4','#10b981','#f59e0b','#ef4444','#ec4899'];
+  let selectedColor = COLORS[0];
+  let editingId = null;
+
+  function selectColor(c) {
+    selectedColor = c;
+    document.querySelectorAll('.color-swatch').forEach(s => {
+      s.style.border = s.dataset.color === c ? '2px solid #fff' : '2px solid transparent';
+      s.style.transform = s.dataset.color === c ? 'scale(1.2)' : 'scale(1)';
+    });
+  }
+  // init color picker inline
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('color-picker').innerHTML = COLORS.map(c =>
+      `<div class="color-swatch" data-color="${c}" onclick="selectColor('${c}')" style="width:28px;height:28px;border-radius:50%;background:${c};cursor:pointer;border:2px solid ${c === selectedColor ? '#fff' : 'transparent'};transition:all .2s;${c === selectedColor ? 'transform:scale(1.2)' : ''}"></div>`
+    ).join('');
+  });
+
+  function openModal(proj = null) {
+    editingId = proj?._id || null;
+    document.getElementById('modal-title').textContent = proj ? 'Edit Project' : 'New Project';
+    document.getElementById('p-name').value = proj?.name || '';
+    document.getElementById('p-desc').value = proj?.description || '';
+    selectColor(proj?.color || COLORS[0]);
+    document.getElementById('save-proj-btn').querySelector('.btn-text').textContent = proj ? 'Save Changes' : 'Create Project';
+    document.getElementById('proj-error').textContent = '';
+    document.getElementById('project-modal').classList.add('open');
+  }
+  function closeModal() { document.getElementById('project-modal').classList.remove('open'); }
+
+  async function saveProject(e) {
+    e.preventDefault();
+    const btn = document.getElementById('save-proj-btn');
+    const err = document.getElementById('proj-error');
+    err.textContent = ''; setLoading(btn, true);
+    try {
+      const body = { name: document.getElementById('p-name').value.trim(), description: document.getElementById('p-desc').value.trim(), color: selectedColor };
+      if (editingId) await apiRequest(`/api/projects/${editingId}`, 'PUT', body);
+      else await apiRequest('/api/projects', 'POST', body);
+      closeModal(); showToast(editingId ? 'Project updated!' : 'Project created!');
+      loadProjects();
+    } catch(ex) { err.textContent = ex.message; }
+    finally { setLoading(btn, false); }
+  }
+
+  async function deleteProject(id, name) {
+    if (!confirm(`Delete project "${name}" and all its tasks? This cannot be undone.`)) return;
+    try { await apiRequest(`/api/projects/${id}`, 'DELETE'); showToast('Project deleted'); loadProjects(); }
+    catch(ex) { showToast(ex.message, 'error'); }
+  }
+
+  async function loadProjects() {
+    const grid = document.getElementById('projects-grid');
+    grid.innerHTML = '<div class="loader"><div class="spinner"></div></div>';
+    try {
+      const projects = await apiRequest('/api/projects');
+      if (!projects.length) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">📁</div><p>${isAdmin() ? 'No projects yet. Create your first one!' : 'You are not added to any project yet.'}</p></div>`;
+        return;
+      }
+      grid.innerHTML = projects.map(p => {
+        const pct = p.taskCount ? Math.round((p.doneCount / p.taskCount) * 100) : 0;
+        return `<div class="project-card" style="--accent:${p.color};" onclick="location.href='/project-detail.html?id=${p._id}'">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <h3 class="project-name">${p.name}</h3>
+            ${isAdmin() ? `<div style="display:flex;gap:6px" onclick="event.stopPropagation()">
+              <button class="btn btn-ghost btn-sm" onclick="openModal(${JSON.stringify(p).replace(/"/g,'&quot;')})">✏️</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteProject('${p._id}','${p.name}')">🗑️</button>
+            </div>` : ''}
+          </div>
+          <p class="project-desc">${p.description || 'No description'}</p>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${p.color}"></div></div>
+          <div class="project-meta">
+            <span>👥 ${p.members.length} member${p.members.length !== 1 ? 's' : ''}</span>
+            <span>📋 ${p.taskCount || 0} tasks</span>
+            <span>✅ ${pct}%</span>
+          </div>
+        </div>`;
+      }).join('');
+    } catch(ex) { grid.innerHTML = `<p class="error-msg">${ex.message}</p>`; }
+  }
+
+  loadProjects();
+</script>
+</body>
+</html>

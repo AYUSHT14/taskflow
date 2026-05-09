@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>TaskFlow — Project Detail</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="bg-orb orb-1"></div><div class="bg-orb orb-2"></div>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo"><a class="logo" href="/dashboard.html"><div class="logo-icon">⚡</div><span class="logo-text">TaskFlow</span></a></div>
+    <nav>
+      <a class="nav-item" href="/dashboard.html"><span class="nav-icon">📊</span> Dashboard</a>
+      <a class="nav-item active" href="/projects.html"><span class="nav-icon">📁</span> Projects</a>
+      <a class="nav-item" href="/tasks.html"><span class="nav-icon">✅</span> My Tasks</a>
+      <div id="admin-nav"></div>
+    </nav>
+    <div class="sidebar-user">
+      <div class="user-info"><div class="user-avatar" id="sidebar-avatar">?</div><div><div class="user-name" id="sidebar-name">…</div><div class="user-role" id="sidebar-role">…</div></div></div>
+      <button class="btn-logout" onclick="logout()">Sign Out</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <a href="/projects.html" style="color:var(--text2);text-decoration:none;font-size:13px;">← Back to Projects</a>
+        <h1 class="page-title" id="proj-title" style="margin-top:4px">…</h1>
+        <p class="page-subtitle" id="proj-desc">…</p>
+      </div>
+      <div style="display:flex;gap:10px" id="proj-actions"></div>
+    </div>
+
+    <!-- Members -->
+    <div class="card" style="margin-bottom:24px">
+      <div class="flex-between" style="margin-bottom:12px">
+        <h2 class="section-title" style="margin:0">Team Members</h2>
+        <div id="add-member-wrap"></div>
+      </div>
+      <div class="members-list" id="members-list"></div>
+    </div>
+
+    <!-- Kanban -->
+    <h2 class="section-title">Task Board</h2>
+    <div class="kanban" id="kanban-board">
+      <div class="kanban-col" id="col-todo" data-status="todo" ondragover="onDragOver(event)" ondrop="onDrop(event,'todo')" ondragleave="onDragLeave(event)">
+        <div class="kanban-col-header"><span class="col-title">📋 Todo <span class="col-count" id="cnt-todo">0</span></span>
+          <div id="add-task-todo"></div></div>
+        <div class="task-list" id="list-todo"></div>
+      </div>
+      <div class="kanban-col" id="col-in-progress" data-status="in-progress" ondragover="onDragOver(event)" ondrop="onDrop(event,'in-progress')" ondragleave="onDragLeave(event)">
+        <div class="kanban-col-header"><span class="col-title">⚡ In Progress <span class="col-count" id="cnt-in-progress">0</span></span></div>
+        <div class="task-list" id="list-in-progress"></div>
+      </div>
+      <div class="kanban-col" id="col-done" data-status="done" ondragover="onDragOver(event)" ondrop="onDrop(event,'done')" ondragleave="onDragLeave(event)">
+        <div class="kanban-col-header"><span class="col-title">✅ Done <span class="col-count" id="cnt-done">0</span></span></div>
+        <div class="task-list" id="list-done"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- TASK MODAL -->
+<div class="modal-overlay" id="task-modal">
+  <div class="modal">
+    <div class="modal-header"><h2 class="modal-title" id="task-modal-title">New Task</h2><button class="modal-close" onclick="closeTaskModal()">✕</button></div>
+    <form onsubmit="saveTask(event)">
+      <div class="form-group"><label>Title *</label><input type="text" id="t-title" placeholder="Task title" required></div>
+      <div class="form-group"><label>Description</label><textarea id="t-desc" placeholder="Task details…"></textarea></div>
+      <div class="form-row">
+        <div class="form-group"><label>Assign To</label><select id="t-assign"><option value="">Unassigned</option></select></div>
+        <div class="form-group"><label>Priority</label>
+          <select id="t-priority"><option value="low">🟢 Low</option><option value="medium" selected>🟡 Medium</option><option value="high">🔴 High</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Status</label>
+          <select id="t-status"><option value="todo">Todo</option><option value="in-progress">In Progress</option><option value="done">Done</option></select></div>
+        <div class="form-group"><label>Due Date</label><input type="date" id="t-due"></div>
+      </div>
+      <div class="error-msg" id="task-error"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="closeTaskModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="save-task-btn"><span class="btn-text">Create Task</span><span class="btn-loader hidden">⟳</span></button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ADD MEMBER MODAL -->
+<div class="modal-overlay" id="member-modal">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-header"><h2 class="modal-title">Add Member</h2><button class="modal-close" onclick="document.getElementById('member-modal').classList.remove('open')">✕</button></div>
+    <div class="form-group"><label>Select User</label><select id="user-select"><option value="">Choose…</option></select></div>
+    <div class="error-msg" id="member-error"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="document.getElementById('member-modal').classList.remove('open')">Cancel</button>
+      <button class="btn btn-primary" onclick="addMember()">Add Member</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/config.js"></script>`n  <script src="js/auth.js"></script>
+<script>
+  requireAuth(); initSidebar();
+  const projId = new URLSearchParams(location.search).get('id');
+  if (!projId) location.href = '/projects.html';
+
+  let project = null, allTasks = [], allUsers = [], draggingId = null;
+
+  if (isAdmin()) {
+    document.getElementById('admin-nav').innerHTML = `<a class="nav-item" href="/users.html"><span class="nav-icon">👥</span> Users</a>`;
+  }
+
+  async function init() {
+    [project, allUsers] = await Promise.all([apiRequest(`/api/projects/${projId}`), apiRequest('/api/users')]);
+    document.getElementById('proj-title').textContent = project.name;
+    document.getElementById('proj-desc').textContent = project.description || '';
+
+    if (isAdmin()) {
+      document.getElementById('proj-actions').innerHTML = `<button class="btn btn-primary" onclick="openTaskModal()">+ Add Task</button>`;
+      document.getElementById('add-member-wrap').innerHTML = `<button class="btn btn-ghost btn-sm" onclick="openMemberModal()">+ Add Member</button>`;
+      document.getElementById('add-task-todo').innerHTML = `<button class="btn btn-ghost btn-sm" onclick="openTaskModal('todo')">+</button>`;
+
+      // populate assign select
+      const sel = document.getElementById('t-assign');
+      project.members.forEach(m => sel.add(new Option(m.name, m._id)));
+    }
+
+    renderMembers();
+    await loadTasks();
+  }
+
+  function renderMembers() {
+    const el = document.getElementById('members-list');
+    el.innerHTML = project.members.map(m => `
+      <div class="member-chip">
+        <div class="task-avatar">${avatarInitials(m.name)}</div>
+        <span>${m.name}</span>
+        <span class="badge badge-${m.role}" style="font-size:10px">${m.role}</span>
+        ${isAdmin() && m._id !== getUser()._id ? `<button class="btn-remove" onclick="removeMember('${m._id}','${m.name}')" title="Remove">✕</button>` : ''}
+      </div>`).join('');
+  }
+
+  function openMemberModal() {
+    const sel = document.getElementById('user-select');
+    sel.innerHTML = '<option value="">Choose…</option>';
+    const memberIds = project.members.map(m => m._id.toString());
+    allUsers.filter(u => !memberIds.includes(u._id.toString()))
+            .forEach(u => sel.add(new Option(`${u.name} (${u.role})`, u._id)));
+    document.getElementById('member-error').textContent = '';
+    document.getElementById('member-modal').classList.add('open');
+  }
+
+  async function addMember() {
+    const userId = document.getElementById('user-select').value;
+    if (!userId) { document.getElementById('member-error').textContent = 'Please select a user'; return; }
+    try {
+      project = await apiRequest(`/api/projects/${projId}/members`, 'POST', { userId });
+      document.getElementById('member-modal').classList.remove('open');
+      renderMembers(); showToast('Member added!');
+    } catch(ex) { document.getElementById('member-error').textContent = ex.message; }
+  }
+
+  async function removeMember(userId, name) {
+    if (!confirm(`Remove ${name} from this project?`)) return;
+    try {
+      project = await apiRequest(`/api/projects/${projId}/members/${userId}`, 'DELETE');
+      renderMembers(); showToast('Member removed');
+    } catch(ex) { showToast(ex.message, 'error'); }
+  }
+
+  async function loadTasks() {
+    allTasks = await apiRequest(`/api/tasks?projectId=${projId}`);
+    renderKanban();
+  }
+
+  function renderKanban() {
+    ['todo','in-progress','done'].forEach(status => {
+      const tasks = allTasks.filter(t => t.status === status);
+      document.getElementById(`cnt-${status}`).textContent = tasks.length;
+      document.getElementById(`list-${status}`).innerHTML = tasks.map(t => renderTaskCard(t)).join('');
+    });
+    // attach drag events
+    document.querySelectorAll('.task-card').forEach(card => {
+      card.addEventListener('dragstart', e => { draggingId = card.dataset.id; card.classList.add('dragging'); });
+      card.addEventListener('dragend',   e => card.classList.remove('dragging'));
+    });
+  }
+
+  function renderTaskCard(t) {
+    const overdue = isOverdue(t.dueDate) && t.status !== 'done';
+    return `<div class="task-card" draggable="true" data-id="${t._id}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div class="task-title">${t.title}</div>
+        <span class="badge badge-${t.priority}" style="flex-shrink:0">${t.priority}</span>
+      </div>
+      ${t.description ? `<div class="task-desc">${t.description}</div>` : ''}
+      <div class="task-footer">
+        <div class="task-assignee">
+          ${t.assignedTo ? `<div class="task-avatar">${avatarInitials(t.assignedTo.name)}</div><span>${t.assignedTo.name}</span>` : '<span style="color:var(--text3)">Unassigned</span>'}
+        </div>
+        ${t.dueDate ? `<span class="task-due ${overdue ? 'overdue' : ''}">${overdue ? '🔥 ' : '📅 '}${formatDate(t.dueDate)}</span>` : ''}
+      </div>
+      ${isAdmin() ? `<div class="task-actions">
+        <button class="btn btn-ghost btn-sm" onclick="openTaskModal(null,'${t._id}')">✏️ Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteTask('${t._id}')">🗑️</button>
+      </div>` : ''}
+    </div>`;
+  }
+
+  // Drag & Drop
+  function onDragOver(e)  { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
+  function onDragLeave(e) { e.currentTarget.classList.remove('drag-over'); }
+  async function onDrop(e, newStatus) {
+    e.preventDefault(); e.currentTarget.classList.remove('drag-over');
+    if (!draggingId) return;
+    const task = allTasks.find(t => t._id === draggingId);
+    if (!task || task.status === newStatus) return;
+    try {
+      await apiRequest(`/api/tasks/${draggingId}/status`, 'PATCH', { status: newStatus });
+      task.status = newStatus; renderKanban(); showToast('Status updated!');
+    } catch(ex) { showToast(ex.message, 'error'); }
+  }
+
+  // Task Modal
+  let editingTaskId = null;
+  function openTaskModal(defaultStatus = 'todo', taskId = null) {
+    editingTaskId = taskId;
+    const task = taskId ? allTasks.find(t => t._id === taskId) : null;
+    document.getElementById('task-modal-title').textContent = task ? 'Edit Task' : 'New Task';
+    document.getElementById('t-title').value  = task?.title || '';
+    document.getElementById('t-desc').value   = task?.description || '';
+    document.getElementById('t-priority').value = task?.priority || 'medium';
+    document.getElementById('t-status').value   = task?.status || defaultStatus || 'todo';
+    document.getElementById('t-due').value = task?.dueDate ? task.dueDate.split('T')[0] : '';
+    document.getElementById('t-assign').value = task?.assignedTo?._id || '';
+    document.getElementById('save-task-btn').querySelector('.btn-text').textContent = task ? 'Save Changes' : 'Create Task';
+    document.getElementById('task-error').textContent = '';
+    document.getElementById('task-modal').classList.add('open');
+  }
+  function closeTaskModal() { document.getElementById('task-modal').classList.remove('open'); }
+
+  async function saveTask(e) {
+    e.preventDefault();
+    const btn = document.getElementById('save-task-btn');
+    const err = document.getElementById('task-error');
+    err.textContent = ''; setLoading(btn, true);
+    try {
+      const body = {
+        title: document.getElementById('t-title').value.trim(),
+        description: document.getElementById('t-desc').value.trim(),
+        project: projId,
+        assignedTo: document.getElementById('t-assign').value || null,
+        priority: document.getElementById('t-priority').value,
+        status: document.getElementById('t-status').value,
+        dueDate: document.getElementById('t-due').value || null
+      };
+      if (editingTaskId) await apiRequest(`/api/tasks/${editingTaskId}`, 'PUT', body);
+      else await apiRequest('/api/tasks', 'POST', body);
+      closeTaskModal(); showToast(editingTaskId ? 'Task updated!' : 'Task created!');
+      await loadTasks();
+    } catch(ex) { err.textContent = ex.message; }
+    finally { setLoading(btn, false); }
+  }
+
+  async function deleteTask(id) {
+    if (!confirm('Delete this task?')) return;
+    try { await apiRequest(`/api/tasks/${id}`, 'DELETE'); showToast('Task deleted'); await loadTasks(); }
+    catch(ex) { showToast(ex.message, 'error'); }
+  }
+
+  init().catch(console.error);
+</script>
+</body>
+</html>

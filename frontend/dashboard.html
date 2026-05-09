@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>TaskFlow — Dashboard</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="bg-orb orb-1"></div><div class="bg-orb orb-2"></div>
+
+<div class="app-layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <a class="logo" href="/dashboard.html"><div class="logo-icon">⚡</div><span class="logo-text">TaskFlow</span></a>
+    </div>
+    <nav>
+      <a class="nav-item active" href="/dashboard.html" data-page="dashboard"><span class="nav-icon">📊</span> Dashboard</a>
+      <a class="nav-item" href="/projects.html" data-page="projects"><span class="nav-icon">📁</span> Projects</a>
+      <a class="nav-item" href="/tasks.html" data-page="tasks"><span class="nav-icon">✅</span> My Tasks</a>
+      <div id="admin-nav"></div>
+    </nav>
+    <div class="sidebar-user">
+      <div class="user-info">
+        <div class="user-avatar" id="sidebar-avatar">?</div>
+        <div><div class="user-name" id="sidebar-name">…</div><div class="user-role" id="sidebar-role">…</div></div>
+      </div>
+      <button class="btn-logout" onclick="logout()">Sign Out</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main-content">
+    <div class="page-header">
+      <div><h1 class="page-title">Dashboard</h1><p class="page-subtitle">Welcome back, <span id="welcome-name">…</span> 👋</p></div>
+      <span id="user-role-badge"></span>
+    </div>
+
+    <!-- STATS -->
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card"><div class="stat-icon purple">📁</div><div><div class="stat-val" id="s-projects">—</div><div class="stat-label">Projects</div></div></div>
+      <div class="stat-card"><div class="stat-icon cyan">📋</div><div><div class="stat-val" id="s-total">—</div><div class="stat-label">Total Tasks</div></div></div>
+      <div class="stat-card"><div class="stat-icon green">✅</div><div><div class="stat-val" id="s-done">—</div><div class="stat-label">Completed</div></div></div>
+      <div class="stat-card"><div class="stat-icon yellow">⏳</div><div><div class="stat-val" id="s-inprog">—</div><div class="stat-label">In Progress</div></div></div>
+      <div class="stat-card"><div class="stat-icon red">🔥</div><div><div class="stat-val" id="s-overdue">—</div><div class="stat-label">Overdue</div></div></div>
+    </div>
+
+    <!-- RECENT TASKS -->
+    <div class="card">
+      <div class="flex-between mb-16" style="margin-bottom:16px;">
+        <h2 class="section-title" style="margin:0">Recent Tasks</h2>
+        <a href="/tasks.html" class="btn btn-ghost btn-sm">View All →</a>
+      </div>
+      <div id="recent-tasks"><div class="loader"><div class="spinner"></div></div></div>
+    </div>
+
+    <!-- PROJECTS SUMMARY -->
+    <div class="card mt-24" style="margin-top:24px;">
+      <div class="flex-between" style="margin-bottom:16px;">
+        <h2 class="section-title" style="margin:0">Active Projects</h2>
+        <a href="/projects.html" class="btn btn-ghost btn-sm">View All →</a>
+      </div>
+      <div id="projects-summary"><div class="loader"><div class="spinner"></div></div></div>
+    </div>
+  </main>
+</div>
+
+<script src="js/config.js"></script>`n  <script src="js/auth.js"></script>
+<script>
+  requireAuth();
+  initSidebar();
+
+  const user = getUser();
+  document.getElementById('welcome-name').textContent = user?.name || '';
+  document.getElementById('user-role-badge').innerHTML = `<span class="badge badge-${user?.role}">${user?.role}</span>`;
+
+  if (isAdmin()) {
+    document.getElementById('admin-nav').innerHTML = `<a class="nav-item" href="/users.html" data-page="users"><span class="nav-icon">👥</span> Users</a>`;
+  }
+
+  async function loadDashboard() {
+    const [projects, tasks] = await Promise.all([
+      apiRequest('/api/projects'),
+      apiRequest('/api/tasks' + (isAdmin() ? '' : `?assignedTo=${user._id}`))
+    ]);
+
+    const now = new Date();
+    const total   = tasks.length;
+    const done    = tasks.filter(t => t.status === 'done').length;
+    const inprog  = tasks.filter(t => t.status === 'in-progress').length;
+    const overdue = tasks.filter(t => t.dueDate && new Date(t.dueDate) < now && t.status !== 'done').length;
+
+    document.getElementById('s-projects').textContent = projects.length;
+    document.getElementById('s-total').textContent    = total;
+    document.getElementById('s-done').textContent     = done;
+    document.getElementById('s-inprog').textContent   = inprog;
+    document.getElementById('s-overdue').textContent  = overdue;
+
+    // Recent tasks
+    const recentEl = document.getElementById('recent-tasks');
+    const recent = tasks.slice(0, 6);
+    if (!recent.length) {
+      recentEl.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><p>No tasks yet</p></div>';
+    } else {
+      recentEl.innerHTML = `<div class="table-wrap"><table>
+        <thead><tr><th>Task</th><th>Project</th><th>Status</th><th>Priority</th><th>Due</th></tr></thead>
+        <tbody>${recent.map(t => `<tr>
+          <td><strong>${t.title}</strong></td>
+          <td><span style="color:var(--text2)">${t.project?.name || '—'}</span></td>
+          <td><span class="badge badge-${t.status === 'in-progress' ? 'progress' : t.status}">${t.status}</span></td>
+          <td><span class="badge badge-${t.priority}">${t.priority}</span></td>
+          <td class="${isOverdue(t.dueDate) ? 'task-due overdue' : 'task-due'}">${formatDate(t.dueDate)}</td>
+        </tr>`).join('')}</tbody>
+      </table></div>`;
+    }
+
+    // Projects summary
+    const projEl = document.getElementById('projects-summary');
+    if (!projects.length) {
+      projEl.innerHTML = '<div class="empty-state"><div class="empty-icon">📁</div><p>No projects yet</p></div>';
+    } else {
+      projEl.innerHTML = projects.slice(0, 4).map(p => {
+        const pct = p.taskCount ? Math.round((p.doneCount / p.taskCount) * 100) : 0;
+        return `<div style="margin-bottom:16px;padding:16px;background:var(--glass);border:1px solid var(--border);border-radius:12px;cursor:pointer" onclick="location.href='/project-detail.html?id=${p._id}'">
+          <div class="flex-between"><strong>${p.name}</strong><span class="text-muted" style="font-size:12px">${p.doneCount}/${p.taskCount} done</span></div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <div style="font-size:12px;color:var(--text2)">${p.members.length} member${p.members.length !== 1 ? 's' : ''} · ${pct}% complete</div>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  loadDashboard().catch(console.error);
+</script>
+</body>
+</html>
